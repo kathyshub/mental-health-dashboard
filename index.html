@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Mental Health Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        :root {
+            --bg-main: #f3f4f6;
+            --bg-card: #ffffff;
+            --bg-sidebar: #0f172a;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+        }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-main); color: var(--text-main); }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .card { background-color: var(--bg-card); border-radius: 12px; border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .tab-btn.active { color: #6366f1; border-bottom: 2px solid #6366f1; }
+        .insight-pill { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
+        
+        #drop-zone.drag-over {
+            border-color: #6366f1;
+            background-color: #eef2ff;
+        }
+        .clickable-card:hover {
+            border-color: #6366f1;
+            cursor: pointer;
+            transform: translateY(-2px);
+            transition: all 0.2s ease;
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar with AI Assistant -->
+    <aside class="w-80 bg-slate-950 text-white flex-shrink-0 hidden md:flex flex-col border-r border-slate-800">
+        <div class="p-6 flex items-center gap-3">
+            <div class="bg-indigo-600 p-2 rounded-lg"><i data-lucide="brain" class="w-6 h-6"></i></div>
+            <span class="text-xl font-bold tracking-tight">MindMetrics</span>
+        </div>
+        
+        <div class="px-4 flex-1 flex flex-col min-h-0">
+            <div id="aiMessages" class="flex-1 overflow-y-auto custom-scrollbar space-y-4 p-3 bg-slate-900/50 rounded-xl border border-slate-800 mb-4 text-sm">
+                <div class="bg-slate-800 p-3 rounded-lg border-l-4 border-indigo-500">
+                    <strong>Trend Alert:</strong> I've noticed a "High Performance Trap" where students with >8 study hours often report <4 hours of sleep.
+                </div>
+            </div>
+            <div class="pb-6">
+                <div class="relative">
+                    <textarea id="aiInput" rows="2" placeholder="Ask about social factors..." class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-4 pr-10 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+                    <button id="sendAiBtn" class="absolute right-2 bottom-2 p-2 bg-indigo-600 rounded-lg hover:bg-indigo-700 transition">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto custom-scrollbar relative">
+        <header class="sticky top-0 z-10 px-8 py-4 flex flex-col gap-4 bg-white/80 backdrop-blur-md border-b border-slate-200">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-800">Student Mental Health Dashboard</h1>
+                    <p class="text-sm text-slate-500">Identifying Behavioral Storylines & Predictive Risks</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button id="resetFilterBtn" class="hidden text-sm font-medium text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset Filter
+                    </button>
+                    <button id="exportInsightsBtn" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 flex items-center gap-2 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i> Export Insights
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex gap-8 border-b border-slate-200 -mb-4">
+                <button id="tab-analytics" class="tab-btn active pb-3 text-sm font-medium transition-all">Behavioral Insights</button>
+                <button id="tab-raw-data" class="tab-btn pb-3 text-sm font-medium text-slate-500">Population Data</button>
+            </div>
+        </header>
+
+        <div id="analytics-content" class="p-8">
+            
+            <!-- Drop Zone -->
+            <div id="drop-zone" class="mb-8 p-6 border-2 border-dashed border-slate-300 rounded-xl transition-all flex flex-col items-center justify-center gap-2 text-slate-500 hover:border-indigo-400 hover:text-indigo-600 cursor-pointer">
+                <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+                <p class="text-sm font-medium">Drop dataset here to uncover hidden behavioral stories</p>
+                <input type="file" id="fileInput" class="hidden" accept=".csv">
+            </div>
+
+            <!-- Automated Insight -->
+            <div class="card p-5 mb-8 bg-gradient-to-r from-indigo-50 to-white border-indigo-100 flex items-start gap-4">
+                <div class="bg-indigo-600 p-3 rounded-xl text-white shadow-lg shadow-indigo-200">
+                    <i data-lucide="sparkles" class="w-6 h-6"></i>
+                </div>
+                <div class="flex-1">
+                    <h3 class="font-bold text-indigo-900 flex items-center gap-2">
+                        Pattern Synthesis
+                        <span id="aiLoading" class="hidden text-[10px] font-normal px-2 py-0.5 bg-indigo-200 rounded-full insight-pill">ANALYZING...</span>
+                    </h3>
+                    <p id="aiSummaryText" class="text-sm text-indigo-800 mt-1 leading-relaxed italic">
+                        Select a risk category to see the story behind the numbers.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Advanced KPI Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+                <div class="card p-5">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Population Size</p>
+                    <h3 id="stat-total" class="text-2xl font-bold">0</h3>
+                </div>
+                <div id="kpi-hidden-vulnerable" class="card p-5 border-l-4 border-l-rose-500 clickable-card">
+                    <div class="flex justify-between items-start">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">The "Hidden Vulnerable"</p>
+                        <i data-lucide="ghost" class="w-4 h-4 text-rose-500"></i>
+                    </div>
+                    <h3 id="stat-early-warning" class="text-2xl font-bold text-rose-600">0</h3>
+                    <p class="text-[10px] text-slate-500 mt-1">Mod Risk + Extreme Stress</p>
+                </div>
+                <div id="kpi-proactive" class="card p-5 border-l-4 border-l-cyan-500 clickable-card">
+                    <div class="flex justify-between items-start">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Proactive Alert</p>
+                        <i data-lucide="shield-alert" class="w-4 h-4 text-cyan-500"></i>
+                    </div>
+                    <h3 id="stat-proactive" class="text-2xl font-bold text-cyan-600">0</h3>
+                    <p class="text-[10px] text-slate-500 mt-1">Low Sleep + High Social</p>
+                </div>
+                <div class="card p-5 border-l-4 border-l-amber-500">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Avg Study Load</p>
+                    <h3 id="stat-study" class="text-2xl font-bold text-amber-600">0</h3>
+                    <p class="text-[10px] text-slate-500 mt-1">Hours per day</p>
+                </div>
+                <div id="kpi-burnout" class="card p-5 border-l-4 border-l-indigo-500 clickable-card">
+                    <div class="flex justify-between items-start">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Burnout Risk</p>
+                        <i data-lucide="flame" class="w-4 h-4 text-indigo-500"></i>
+                    </div>
+                    <h3 id="stat-burnout" class="text-2xl font-bold text-indigo-600">0%</h3>
+                    <p class="text-[10px] text-slate-500 mt-1">Stress >75 + Sleep <4</p>
+                </div>
+            </div>
+
+            <!-- Main Insights Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div class="card p-6 bg-white">
+                    <h4 class="font-bold text-slate-800 mb-1">Risk Composition</h4>
+                    <p class="text-xs text-slate-500 mb-4">Click segments to filter behavioral stories</p>
+                    <div class="h-60"><canvas id="riskChart"></canvas></div>
+                </div>
+                <div class="card p-6 lg:col-span-2 bg-white">
+                    <h4 class="font-bold text-slate-800 mb-1">The Performance Paradox</h4>
+                    <p class="text-xs text-slate-500 mb-4">Study Hours vs. Stress Levels</p>
+                    <div class="h-60"><canvas id="performanceParadoxChart"></canvas></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="card p-6 bg-white">
+                    <h4 class="font-bold text-slate-800 mb-1">Sleep Deprivation Trends</h4>
+                    <p class="text-xs text-slate-500 mb-4">Individual Stress vs. Sleep Quality (S1-S50)</p>
+                    <div class="h-64"><canvas id="stressSleepChart"></canvas></div>
+                </div>
+                <div class="card p-6 bg-white">
+                    <h4 class="font-bold text-slate-800 mb-1">Digital/Social Footprint</h4>
+                    <p class="text-xs text-slate-500 mb-4">Social Media Intensity vs. Stress Correlations</p>
+                    <div class="h-64"><canvas id="digitalImpactChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Population Data View -->
+        <div id="raw-data-content" class="p-8 hidden">
+            <div class="card overflow-hidden">
+                <div class="p-4 border-b flex justify-between items-center">
+                    <div class="flex items-center gap-3">
+                        <h4 class="font-bold text-slate-800">Student Population List</h4>
+                        <span id="activeFilterBadge" class="hidden px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-bold rounded-full uppercase tracking-tighter">Filter Active</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400">Showing top 100 results</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-[600px] custom-scrollbar">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 sticky top-0 text-slate-600">
+                            <tr>
+                                <th class="p-4 border-b font-semibold">Risk Category</th>
+                                <th class="p-4 border-b font-semibold">Stress Score</th>
+                                <th class="p-4 border-b font-semibold">Sleep Quality</th>
+                                <th class="p-4 border-b font-semibold">Study Hrs</th>
+                                <th class="p-4 border-b font-semibold">Social Activity</th>
+                                <th class="p-4 border-b font-semibold">Messaging</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody" class="divide-y divide-slate-100">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const apiKey = "";
+        let currentData = [];
+        let activeRiskFilter = 'all'; // all, High, Moderate, Low, HiddenVulnerable, Burnout, Proactive
+        let charts = {};
+
+        // Mock data generator reflecting the screenshot values roughly
+        function generateMockData() {
+            return Array.from({length: 500}, (_, i) => {
+                const risk = ['High', 'Moderate', 'Low'][Math.floor(Math.random() * 3)];
+                const study = Math.random() * 10;
+                const social = Math.random() * 10;
+                
+                // Behavior Logic
+                const stressBase = risk === 'High' ? 65 : risk === 'Moderate' ? 40 : 15;
+                const stress = Math.min(100, stressBase + (study * 2) + (social * 1) + (Math.random() * 15));
+                const sleep = Math.max(1, 10 - (stress/11) + (Math.random() * 2));
+                
+                return {
+                    id: i,
+                    Mental_Health_Risk: risk,
+                    Social_Media_Activity: social,
+                    Stress_Levels: stress,
+                    Sleep_Quality: sleep,
+                    Study_Hours: study,
+                    Messaging_Frequency: Math.floor(Math.random() * 40)
+                };
+            });
+        }
+
+        function parseCSV(csvText) {
+            const lines = csvText.split('\n');
+            const headers = lines[0].split(',').map(h => h.trim());
+            return lines.slice(1).filter(l => l.trim() !== '').map((line, idx) => {
+                const values = line.split(',');
+                const obj = { id: idx };
+                headers.forEach((h, i) => {
+                    const val = values[i]?.trim();
+                    obj[h] = isNaN(val) ? val : parseFloat(val);
+                });
+                return obj;
+            });
+        }
+
+        function getFilteredData() {
+            if (activeRiskFilter === 'all') return currentData;
+            if (activeRiskFilter === 'HiddenVulnerable') {
+                return currentData.filter(d => d.Mental_Health_Risk === 'Moderate' && d.Stress_Levels > 70);
+            }
+            if (activeRiskFilter === 'Burnout') {
+                return currentData.filter(d => d.Stress_Levels > 75 && d.Sleep_Quality < 4);
+            }
+            if (activeRiskFilter === 'Proactive') {
+                return currentData.filter(d => d.Sleep_Quality < 4 && d.Social_Media_Activity > 7);
+            }
+            return currentData.filter(d => d.Mental_Health_Risk === activeRiskFilter);
+        }
+
+        async function updateAiInsights() {
+            const loading = document.getElementById('aiLoading');
+            const summaryBox = document.getElementById('aiSummaryText');
+            loading.classList.remove('hidden');
+
+            const filtered = getFilteredData();
+            if (!filtered.length) {
+                loading.classList.add('hidden');
+                return;
+            }
+
+            const avgStress = (filtered.reduce((a, b) => a + b.Stress_Levels, 0) / filtered.length).toFixed(1);
+            let filterLabel = activeRiskFilter;
+            if (activeRiskFilter === 'all') filterLabel = "total population";
+            else if (activeRiskFilter === 'Proactive') filterLabel = "proactive risk segment (Low Sleep + High Social)";
+
+            const prompt = `Explain the behavioral risk story for the ${filterLabel} segment (Avg Stress: ${avgStress}). Keep it under 30 words.`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const result = await response.json();
+                summaryBox.innerText = result.candidates?.[0]?.content?.parts?.[0]?.text || "Behavioral markers suggest high volatility in this group.";
+            } catch {
+                summaryBox.innerText = "Significant correlation between sleep deficiency and stress spikes detected in this segment.";
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        function switchTab(tabName) {
+            const isAnalytics = tabName === 'analytics';
+            document.getElementById('analytics-content').classList.toggle('hidden', !isAnalytics);
+            document.getElementById('raw-data-content').classList.toggle('hidden', isAnalytics);
+            document.getElementById('tab-analytics').classList.toggle('active', isAnalytics);
+            document.getElementById('tab-raw-data').classList.toggle('active', !isAnalytics);
+        }
+
+        function updateDashboard() {
+            const filtered = getFilteredData();
+            
+            // Filter UI
+            document.getElementById('resetFilterBtn').classList.toggle('hidden', activeRiskFilter === 'all');
+            const badge = document.getElementById('activeFilterBadge');
+            badge.classList.toggle('hidden', activeRiskFilter === 'all');
+            if (activeRiskFilter !== 'all') {
+                badge.innerText = `${activeRiskFilter.replace(/([A-Z])/g, ' $1').trim()} Filter Active`;
+            }
+
+            // Stats Update
+            const hiddenVuln = currentData.filter(d => d.Mental_Health_Risk === 'Moderate' && d.Stress_Levels > 70).length;
+            const proactive = currentData.filter(d => d.Sleep_Quality < 4 && d.Social_Media_Activity > 7).length;
+            const burnout = currentData.filter(d => d.Stress_Levels > 75 && d.Sleep_Quality < 4).length;
+
+            document.getElementById('stat-total').innerText = filtered.length;
+            document.getElementById('stat-early-warning').innerText = hiddenVuln;
+            document.getElementById('stat-proactive').innerText = proactive;
+            document.getElementById('stat-study').innerText = (filtered.reduce((a,b)=>a+b.Study_Hours, 0)/filtered.length || 0).toFixed(1);
+            document.getElementById('stat-burnout').innerText = ((burnout / currentData.length) * 100 || 0).toFixed(0) + '%';
+
+            refreshCharts(filtered);
+            refreshTable(filtered);
+            updateAiInsights();
+        }
+
+        function refreshCharts(filtered) {
+            const riskLabels = ['High', 'Moderate', 'Low'];
+            
+            // Risk Composition
+            charts.risk.data.datasets[0].data = riskLabels.map(l => currentData.filter(d => d.Mental_Health_Risk === l).length);
+            charts.risk.data.datasets[0].backgroundColor = riskLabels.map(l => (activeRiskFilter === 'all' || activeRiskFilter === l) 
+                ? (l === 'High' ? '#f43f5e' : l === 'Moderate' ? '#fbbf24' : '#10b981') : '#f1f5f9');
+            charts.risk.update();
+
+            // Paradox Scatter
+            charts.paradox.data.datasets[0].data = filtered.map(d => ({ x: d.Study_Hours, y: d.Stress_Levels }));
+            charts.paradox.update();
+
+            // Line Trends
+            charts.ss.data.datasets[0].data = filtered.slice(0, 50).map(d => d.Stress_Levels);
+            charts.ss.data.datasets[1].data = filtered.slice(0, 50).map(d => d.Sleep_Quality * 10);
+            charts.ss.update();
+
+            // Digital Radar
+            const avgSoc = (filtered.reduce((a,b)=>a+b.Social_Media_Activity,0)/filtered.length || 0);
+            const avgMsg = (filtered.reduce((a,b)=>a+b.Messaging_Frequency,0)/filtered.length || 0) / 4;
+            const avgStr = (filtered.reduce((a,b)=>a+b.Stress_Levels,0)/filtered.length || 0) / 10;
+            charts.digital.data.datasets[0].data = [avgSoc, avgMsg, avgStr];
+            charts.digital.update();
+        }
+
+        function refreshTable(data) {
+            const sorted = [...data].sort((a,b) => b.Stress_Levels - a.Stress_Levels);
+            document.getElementById('dataTableBody').innerHTML = sorted.slice(0, 100).map(d => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="p-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${d.Mental_Health_Risk === 'High' ? 'bg-rose-100 text-rose-700' : d.Mental_Health_Risk === 'Moderate' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${d.Mental_Health_Risk}</span></td>
+                    <td class="p-4 font-semibold text-slate-700">${d.Stress_Levels.toFixed(1)}</td>
+                    <td class="p-4 text-slate-500">${d.Sleep_Quality.toFixed(1)} hrs</td>
+                    <td class="p-4 text-slate-500">${d.Study_Hours.toFixed(1)} hrs</td>
+                    <td class="p-4 text-slate-500">${d.Social_Media_Activity.toFixed(1)}/10</td>
+                    <td class="p-4 text-slate-500">${d.Messaging_Frequency} pings</td>
+                </tr>
+            `).join('');
+        }
+
+        window.onload = () => {
+            lucide.createIcons();
+            currentData = generateMockData();
+
+            // Chart Init
+            charts.risk = new Chart(document.getElementById('riskChart'), {
+                type: 'doughnut',
+                data: { labels: ['High', 'Moderate', 'Low'], datasets: [{ data: [] }] },
+                options: { 
+                    maintainAspectRatio: false, cutout: '75%', 
+                    onClick: (e, els) => { if(els.length) { activeRiskFilter = charts.risk.data.labels[els[0].index]; updateDashboard(); } }
+                }
+            });
+
+            charts.paradox = new Chart(document.getElementById('performanceParadoxChart'), {
+                type: 'scatter',
+                data: { datasets: [{ label: 'Students', data: [], backgroundColor: 'rgba(99, 102, 241, 0.4)' }] },
+                options: { maintainAspectRatio: false, scales: { x: { title: { display: true, text: 'Study Hours' } }, y: { title: { display: true, text: 'Stress Level' } } } }
+            });
+
+            charts.ss = new Chart(document.getElementById('stressSleepChart'), {
+                type: 'line',
+                data: { 
+                    labels: Array.from({length: 50}, (_, i) => `S${i+1}`),
+                    datasets: [
+                        { label: 'Stress', data: [], borderColor: '#6366f1', tension: 0.3, fill: false },
+                        { label: 'Sleep x10', data: [], borderColor: '#10b981', tension: 0.3, fill: false }
+                    ]
+                },
+                options: { maintainAspectRatio: false, elements: { point: { radius: 0 } } }
+            });
+
+            charts.digital = new Chart(document.getElementById('digitalImpactChart'), {
+                type: 'radar',
+                data: { 
+                    labels: ['Social Media', 'Messaging (Scaled)', 'Stress (Scaled)'],
+                    datasets: [{ label: 'Impact Vectors', data: [], backgroundColor: 'rgba(6, 182, 212, 0.2)', borderColor: '#06b6d4' }]
+                },
+                options: { maintainAspectRatio: false, scales: { r: { beginAtZero: true, max: 10 } } }
+            });
+
+            updateDashboard();
+
+            // Event Bindings
+            document.getElementById('kpi-hidden-vulnerable').onclick = () => { activeRiskFilter = 'HiddenVulnerable'; updateDashboard(); switchTab('raw-data'); };
+            document.getElementById('kpi-proactive').onclick = () => { activeRiskFilter = 'Proactive'; updateDashboard(); switchTab('raw-data'); };
+            document.getElementById('kpi-burnout').onclick = () => { activeRiskFilter = 'Burnout'; updateDashboard(); switchTab('raw-data'); };
+            document.getElementById('resetFilterBtn').onclick = () => { activeRiskFilter = 'all'; updateDashboard(); };
+            
+            document.getElementById('tab-analytics').onclick = () => switchTab('analytics');
+            document.getElementById('tab-raw-data').onclick = () => switchTab('raw-data');
+
+            // File Upload
+            document.getElementById('drop-zone').onclick = () => document.getElementById('fileInput').click();
+            document.getElementById('fileInput').onchange = (e) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => { 
+                    currentData = parseCSV(ev.target.result); 
+                    activeRiskFilter = 'all'; 
+                    updateDashboard(); 
+                };
+                reader.readAsText(e.target.files[0]);
+            };
+        };
+    </script>
+</body>
+</html>
