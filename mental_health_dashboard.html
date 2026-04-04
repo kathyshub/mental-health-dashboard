@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Mental Health Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- DataTables CSS -->
+    <link href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Light Theme Variables */
+            --bg-color: #f4f7f6;
+            --sidebar-bg: #2c3e50;
+            --card-bg: #ffffff;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --header-bg: #ffffff;
+            --border-color: #dee2e6;
+            --table-hover: #f8f9fa;
+            --accent-color: #3498db;
+            --chat-bg: #f8f9fa;
+        }
+
+        [data-theme="dark"] {
+            /* Dark Theme Variables */
+            --bg-color: #1a1a1a;
+            --sidebar-bg: #111111;
+            --card-bg: #2d2d2d;
+            --text-main: #e0e0e0;
+            --text-muted: #a0a0a0;
+            --header-bg: #242424;
+            --border-color: #444444;
+            --table-hover: #383838;
+            --accent-color: #5dade2;
+            --chat-bg: #1e1e1e;
+        }
+
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            transition: background-color 0.3s, color 0.3s;
+            overflow-x: hidden;
+        }
+
+        .sidebar { 
+            background-color: var(--sidebar-bg); 
+            color: white; 
+            min-height: 100vh; 
+            padding: 20px; 
+            transition: background-color 0.3s;
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+        }
+
+        .card { 
+            background-color: var(--card-bg);
+            border: none; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08); 
+            margin-bottom: 20px; 
+            transition: transform 0.2s, background-color 0.3s;
+            color: var(--text-main);
+        }
+
+        .stat-card:hover { transform: translateY(-5px); }
+        .stat-value { font-size: 1.8rem; font-weight: bold; color: var(--text-main); line-height: 1.2; }
+        .stat-label { color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; font-weight: 600; margin-bottom: 4px; }
+        .stat-benchmark { font-size: 0.75rem; font-weight: 500; }
+        .benchmark-up { color: #e74c3c; }
+        .benchmark-down { color: #2ecc71; }
+        .benchmark-neutral { color: var(--text-muted); }
+        
+        .header { 
+            background: var(--header-bg); 
+            padding: 15px 30px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+            border-bottom: 1px solid var(--border-color);
+            transition: background-color 0.3s;
+        }
+
+        .table { color: var(--text-main); border-color: var(--border-color); }
+        .table hover tbody tr:hover { background-color: var(--table-hover); color: var(--text-main); }
+        
+        #themeToggle {
+            cursor: pointer;
+            padding: 8px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-main);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        #themeToggle:hover { background: var(--table-hover); }
+
+        .form-select {
+            background-color: var(--card-bg);
+            color: var(--text-main);
+            border-color: var(--border-color);
+        }
+
+        .nav-tabs {
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 30px;
+            background: var(--header-bg);
+        }
+        .nav-tabs .nav-link {
+            color: var(--text-muted);
+            border: none;
+            padding: 15px 25px;
+            font-weight: 500;
+        }
+        .nav-tabs .nav-link.active {
+            color: var(--accent-color);
+            background: transparent;
+            border-bottom: 3px solid var(--accent-color);
+        }
+
+        #uploadArea {
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            background: var(--card-bg);
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 25px;
+        }
+        #uploadArea.dragover {
+            border-color: var(--accent-color);
+            background: rgba(52, 152, 219, 0.1);
+        }
+        #uploadArea p { margin: 0; color: var(--text-muted); }
+        #fileInput { display: none; }
+
+        .ai-panel {
+            margin-top: auto;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 20px;
+            display: flex;
+            flex-direction: column;
+            height: 350px;
+        }
+        .ai-chat-box {
+            flex-grow: 1;
+            background: var(--chat-bg);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            color: var(--text-main);
+        }
+        .ai-input-group { display: flex; gap: 5px; }
+        .ai-input {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            color: white;
+            font-size: 0.85rem;
+            flex-grow: 1;
+        }
+        .ai-input::placeholder { color: rgba(255,255,255,0.5); }
+        .ai-btn {
+            background: var(--accent-color);
+            border: none;
+            border-radius: 4px;
+            color: white;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+        .chat-msg { margin-bottom: 8px; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 4px; }
+        .user-msg { color: var(--accent-color); font-weight: bold; }
+        .bot-msg { color: var(--text-main); }
+
+        canvas { cursor: pointer; }
+        .active-filter-badge {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .insight-badge {
+            display: inline-block;
+            background: rgba(52, 152, 219, 0.1);
+            color: var(--accent-color);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-2 sidebar d-none d-md-flex">
+            <h4 class="mb-4">AdminPanel</h4>
+            <nav class="nav flex-column mb-4">
+                <a class="nav-link text-white active" href="#">Dashboard</a>
+                <a class="nav-link text-white-50" href="#">Analytics</a>
+                <a class="nav-link text-white-50" href="#">Settings</a>
+            </nav>
+
+            <!-- AI Assistant Panel -->
+            <div class="ai-panel">
+                <h6 class="text-white-50 small mb-2 uppercase">AI Assistant</h6>
+                <div class="ai-chat-box" id="aiChatBox">
+                    <div class="chat-msg bot-msg">Hello! Upload a dataset to begin analysis.</div>
+                </div>
+                <div class="ai-input-group">
+                    <input type="text" id="aiInput" class="ai-input" placeholder="Ask about data...">
+                    <button id="aiSend" class="ai-btn">➜</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col-md-10 p-0">
+            <div class="header d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-3">
+                    <h4 class="m-0">Student Insights</h4>
+                    <div id="activeFilterDisplay" class="active-filter-badge">
+                        <span id="filterLabel">Filtering: High</span>
+                        <button class="btn btn-sm text-white p-0" onclick="resetAllFilters()">✕</button>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <button id="themeToggle">
+                        <span id="themeIcon">🌙</span> <span id="themeText">Dark Mode</span>
+                    </button>
+                    <select id="riskFilter" class="form-select form-select-sm" style="width: 160px;">
+                        <option value="All">All Risks</option>
+                        <option value="High">🔴 High</option>
+                        <option value="Moderate">🟡 Moderate</option>
+                        <option value="Low">🟢 Low</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tab Navigation -->
+            <ul class="nav nav-tabs" id="dashboardTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">Overview</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="deepdive-tab" data-bs-toggle="tab" data-bs-target="#deepdive" type="button" role="tab">Deep Dive Patterns</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="records-tab" data-bs-toggle="tab" data-bs-target="#records" type="button" role="tab">Student Records</button>
+                </li>
+            </ul>
+
+            <div class="tab-content px-4 py-4" id="dashboardTabsContent">
+                <div class="tab-pane fade show active" id="overview" role="tabpanel">
+                    <!-- Upload Area -->
+                    <div id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                        <p id="uploadStatus">📁 Drag & drop student_mental_health_dataset.csv here or <strong>click to upload</strong></p>
+                        <input type="file" id="fileInput" accept=".csv">
+                    </div>
+
+                    <!-- Summary Cards -->
+                    <div class="row text-center">
+                        <div class="col">
+                            <div class="card p-3 stat-card">
+                                <div class="stat-label">Total Students</div>
+                                <div class="stat-value" id="val-total">-</div>
+                                <div class="stat-benchmark" id="bench-total">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="card p-3 stat-card">
+                                <div class="stat-label">Avg Stress</div>
+                                <div class="stat-value" id="val-stress">-</div>
+                                <div class="stat-benchmark" id="bench-stress">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="card p-3 stat-card">
+                                <div class="stat-label">Sleep Quality</div>
+                                <div class="stat-value" id="val-sleep">-</div>
+                                <div class="stat-benchmark" id="bench-sleep">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="card p-3 stat-card">
+                                <div class="stat-label">Avg Steps</div>
+                                <div class="stat-value" id="val-steps">-</div>
+                                <div class="stat-benchmark" id="bench-steps">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="card p-3 stat-card">
+                                <div class="stat-label">Study Hours</div>
+                                <div class="stat-value" id="val-study">-</div>
+                                <div class="stat-benchmark" id="bench-study">&nbsp;</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Row 1 -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card p-4">
+                                <h6 class="mb-3">Risk Distribution <small class="text-muted">(Click to Filter)</small></h6>
+                                <div style="height: 300px;">
+                                    <canvas id="riskChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card p-4">
+                                <h6 class="mb-3">Steps by Category <small class="text-muted">(Click to Filter)</small></h6>
+                                <div style="height: 300px;">
+                                    <canvas id="barChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Row 2 -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="card p-4">
+                                <h6 class="mb-3">Sleep Quality vs Stress Correlation <small class="text-muted">(Color coded by Risk)</small></h6>
+                                <div style="height: 400px;">
+                                    <canvas id="scatterChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Deep Dive Tab -->
+                <div class="tab-pane fade" id="deepdive" role="tabpanel">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card p-4 h-100">
+                                <span class="insight-badge">Pattern: Digital vs Physical Engagement</span>
+                                <h6 class="mb-3">Social Media vs. Physical Clubs</h6>
+                                <p class="text-muted small">Does digital engagement replace physical belonging? High bubble size indicates higher Stress Level.</p>
+                                <div style="height: 350px;">
+                                    <canvas id="digitalPhysicalChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card p-4 h-100">
+                                <span class="insight-badge">Early Warning: The Attendance Cliff</span>
+                                <h6 class="mb-3">Stress Response to Attendance Drops</h6>
+                                <p class="text-muted small">Identifying the "tipping point" where lower attendance triggers a disproportionate stress spike.</p>
+                                <div style="height: 350px;">
+                                    <canvas id="attendanceCliffChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="card p-4">
+                                <span class="insight-badge">Hypothesis: The Physical Activity Buffer</span>
+                                <h6 class="mb-3">Can steps mitigate the impact of poor sleep?</h6>
+                                <p class="text-muted small">Heatmap comparing Sleep Quality against Step Count. Darker regions show higher Stress Levels. This helps find students who stay resilient despite sleep issues.</p>
+                                <div style="height: 400px;">
+                                    <canvas id="resilienceHeatmap"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Records Tab -->
+                <div class="tab-pane fade" id="records" role="tabpanel">
+                    <div class="card p-4 shadow-sm">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h6 class="m-0">Student Records</h6>
+                            <button id="exportCsv" class="btn btn-outline-primary btn-sm">📥 Export Filtered Data (CSV)</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="studentTable" class="table table-hover w-100">
+                                <thead>
+                                    <tr>
+                                        <th>Risk Level</th>
+                                        <th>Study Hrs</th>
+                                        <th>Sleep Quality</th>
+                                        <th>Stress</th>
+                                        <th>Steps</th>
+                                        <th>Heart Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="text-center p-4 text-muted small">
+                © 2024 Mental Health Insights Dashboard
+            </footer>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+    const apiKey = "";
+    let table;
+    let charts = {};
+    let currentFullData = [];
+    let currentFilterCategory = 'All';
+
+    // Global averages for benchmarks
+    let globalStats = { stress: 0, sleep: 0, study: 0, steps: 0 };
+
+    function parseCSV(text) {
+        const lines = text.split('\n').filter(line => line.trim() !== '');
+        if (lines.length < 2) return [];
+        const headers = lines[0].split(',').map(h => h.trim());
+        return lines.slice(1).map(line => {
+            const values = line.split(',');
+            const entry = {};
+            headers.forEach((header, i) => {
+                let val = values[i] ? values[i].trim() : "";
+                if (!isNaN(val) && val !== "") val = parseFloat(val);
+                entry[header] = val;
+            });
+            return entry;
+        });
+    }
+
+    function calculateGlobalStats(data) {
+        if (!data.length) return;
+        globalStats.stress = data.reduce((a, b) => a + (b.Stress_Levels || 0), 0) / data.length;
+        globalStats.sleep = data.reduce((a, b) => a + (b.Sleep_Quality || 0), 0) / data.length;
+        globalStats.study = data.reduce((a, b) => a + (b.Study_Hours || 0), 0) / data.length;
+        globalStats.steps = data.reduce((a, b) => a + (b.Step_Count || 0), 0) / data.length;
+    }
+
+    function updateDashboard(data, isFullDataUpdate = true) {
+        if (isFullDataUpdate) {
+            currentFullData = data;
+            calculateGlobalStats(data);
+        }
+        
+        const total = data.length;
+        const avgStress = total > 0 ? (data.reduce((acc, curr) => acc + (curr.Stress_Levels || 0), 0) / total) : 0;
+        const avgSleep = total > 0 ? (data.reduce((acc, curr) => acc + (curr.Sleep_Quality || 0), 0) / total) : 0;
+        const avgStudy = total > 0 ? (data.reduce((acc, curr) => acc + (curr.Study_Hours || 0), 0) / total) : 0;
+        const avgSteps = total > 0 ? (data.reduce((acc, curr) => acc + (curr.Step_Count || 0), 0) / total) : 0;
+
+        document.getElementById('val-total').innerText = total;
+        document.getElementById('val-stress').innerText = avgStress.toFixed(2);
+        document.getElementById('val-sleep').innerText = avgSleep.toFixed(2);
+        document.getElementById('val-study').innerText = avgStudy.toFixed(2);
+        document.getElementById('val-steps').innerText = Math.round(avgSteps).toLocaleString();
+
+        // Update Benchmarks
+        if (currentFilterCategory !== 'All') {
+            updateBenchmark('bench-stress', avgStress, globalStats.stress, true);
+            updateBenchmark('bench-sleep', avgSleep, globalStats.sleep, false);
+            updateBenchmark('bench-study', avgStudy, globalStats.study, false);
+            updateBenchmark('bench-steps', avgSteps, globalStats.steps, false);
+            document.getElementById('bench-total').innerHTML = `<span class="benchmark-neutral">of ${currentFullData.length} total</span>`;
+        } else {
+            document.getElementById('bench-stress').innerHTML = "&nbsp;";
+            document.getElementById('bench-sleep').innerHTML = "&nbsp;";
+            document.getElementById('bench-study').innerHTML = "&nbsp;";
+            document.getElementById('bench-steps').innerHTML = "&nbsp;";
+            document.getElementById('bench-total').innerHTML = "&nbsp;";
+        }
+
+        if (table) {
+            table.clear().rows.add(data).draw();
+        } else {
+            table = $('#studentTable').DataTable({
+                data: data,
+                columns: [
+                    { data: 'Mental_Health_Risk' },
+                    { data: 'Study_Hours', render: d => typeof d === 'number' ? d.toFixed(2) : d },
+                    { data: 'Sleep_Quality', render: d => typeof d === 'number' ? d.toFixed(2) : d },
+                    { data: 'Stress_Levels', render: d => typeof d === 'number' ? d.toFixed(2) : d },
+                    { data: 'Step_Count', render: d => typeof d === 'number' ? Math.round(d).toLocaleString() : d },
+                    { data: 'Heart_Rate', render: d => typeof d === 'number' ? d.toFixed(1) : d }
+                ],
+                pageLength: 10,
+                dom: '<"top"f>rt<"bottom"ip><"clear">',
+            });
+        }
+
+        updateCharts(data);
+        updateDeepDiveCharts(data);
+    }
+
+    function updateBenchmark(elementId, current, global, higherIsWorse) {
+        const diff = current - global;
+        const percent = ((Math.abs(diff) / global) * 100).toFixed(1);
+        const icon = diff > 0 ? '↑' : '↓';
+        let className = 'benchmark-neutral';
+        
+        if (Math.abs(diff) < 0.01) {
+            document.getElementById(elementId).innerHTML = `<span class="benchmark-neutral">Matches Average</span>`;
+            return;
+        }
+
+        if (higherIsWorse) {
+            className = diff > 0 ? 'benchmark-up' : 'benchmark-down';
+        } else {
+            className = diff > 0 ? 'benchmark-down' : 'benchmark-up';
+        }
+
+        document.getElementById(elementId).innerHTML = `<span class="${className}">${icon} ${percent}% from avg</span>`;
+    }
+
+    function updateCharts(activeData) {
+        if (!charts.risk) return;
+
+        const riskCounts = currentFullData.reduce((acc, curr) => {
+            const r = curr.Mental_Health_Risk || 'Unknown';
+            acc[r] = (acc[r] || 0) + 1;
+            return acc;
+        }, {});
+        
+        const labels = Object.keys(riskCounts).sort();
+        charts.risk.data.labels = labels;
+        charts.risk.data.datasets[0].data = labels.map(l => riskCounts[l]);
+        
+        const riskColors = { 'High': '#e74c3c', 'Moderate': '#f1c40f', 'Low': '#2ecc71', 'Unknown': '#95a5a6' };
+
+        charts.risk.data.datasets[0].backgroundColor = labels.map(label => {
+            const color = riskColors[label] || '#3498db';
+            return (currentFilterCategory !== 'All' && label !== currentFilterCategory) ? color + '44' : color;
+        });
+        charts.risk.update();
+
+        charts.scatter.data.datasets[0].data = activeData.map(d => ({ 
+            x: d.Sleep_Quality, 
+            y: d.Stress_Levels,
+            risk: d.Mental_Health_Risk 
+        }));
+        
+        charts.scatter.data.datasets[0].pointBackgroundColor = activeData.map(d => {
+            const color = riskColors[d.Mental_Health_Risk] || '#3498db';
+            return color + 'AA';
+        });
+        charts.scatter.data.datasets[0].pointBorderColor = activeData.map(d => riskColors[d.Mental_Health_Risk] || '#3498db');
+        
+        charts.scatter.update();
+
+        const categories = labels; 
+        const stepAvgs = categories.map(cat => {
+            const filtered = currentFullData.filter(d => d.Mental_Health_Risk === cat);
+            return filtered.length > 0 ? filtered.reduce((acc, curr) => acc + (curr.Step_Count || 0), 0) / filtered.length : 0;
+        });
+
+        charts.bar.data.labels = categories;
+        charts.bar.data.datasets[0].data = stepAvgs;
+        charts.bar.data.datasets[0].backgroundColor = categories.map(label => {
+            const base = '#9b59b6';
+            return (currentFilterCategory !== 'All' && label !== currentFilterCategory) ? base + '44' : base;
+        });
+        charts.bar.update();
+    }
+
+    function updateDeepDiveCharts(data) {
+        if (!charts.digitalPhysical) return;
+
+        // Digital vs Physical Bubble Chart
+        charts.digitalPhysical.data.datasets[0].data = data.slice(0, 150).map(d => ({
+            x: d.Social_Media_Activity,
+            y: d.Club_Event_Participation,
+            r: (d.Stress_Levels / 10) + 2
+        }));
+        charts.digitalPhysical.update();
+
+        // Attendance Cliff Logic (Line Chart)
+        const attendanceBins = [0, 20, 40, 60, 70, 80, 90, 100];
+        const cliffData = attendanceBins.map(bin => {
+            const group = data.filter(d => d.Class_Attendance >= bin && d.Class_Attendance < (bin + 10));
+            return group.length ? group.reduce((a, b) => a + b.Stress_Levels, 0) / group.length : null;
+        });
+        charts.attendanceCliff.data.datasets[0].data = cliffData;
+        charts.attendanceCliff.update();
+
+        // Physical Buffer Heatmap (Scatter with dynamic coloring)
+        charts.buffer.data.datasets[0].data = data.map(d => ({
+            x: d.Sleep_Quality,
+            y: d.Step_Count,
+            v: d.Stress_Levels
+        }));
+        charts.buffer.data.datasets[0].pointBackgroundColor = data.map(d => {
+            // Higher stress = redder
+            const intensity = Math.min(255, (d.Stress_Levels / 100) * 255);
+            return `rgba(${intensity}, ${100}, ${255 - intensity}, 0.6)`;
+        });
+        charts.buffer.update();
+    }
+
+    function applyFilter(category) {
+        if (!currentFullData || currentFullData.length === 0) return;
+        
+        currentFilterCategory = category;
+        const filterDisplay = document.getElementById('activeFilterDisplay');
+        const filterLabel = document.getElementById('filterLabel');
+        const selectFilter = document.getElementById('riskFilter');
+
+        if (category === 'All') {
+            filterDisplay.style.display = 'none';
+            selectFilter.value = 'All';
+            updateDashboard(currentFullData, false);
+        } else {
+            filterDisplay.style.display = 'flex';
+            filterLabel.innerText = `Filtering: ${category}`;
+            selectFilter.value = category;
+            const filtered = currentFullData.filter(d => d.Mental_Health_Risk === category);
+            updateDashboard(filtered, false);
+        }
+    }
+
+    function resetAllFilters() {
+        applyFilter('All');
+    }
+
+    function exportToCsv() {
+        const activeData = currentFilterCategory === 'All' ? currentFullData : currentFullData.filter(d => d.Mental_Health_Risk === currentFilterCategory);
+        if (!activeData.length) return;
+
+        const headers = Object.keys(activeData[0]);
+        const csvContent = [
+            headers.join(','),
+            ...activeData.map(row => headers.map(h => row[h]).join(','))
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `mental_health_export_${currentFilterCategory.toLowerCase()}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    const chatBox = document.getElementById('aiChatBox');
+    const aiInput = document.getElementById('aiInput');
+    const aiSend = document.getElementById('aiSend');
+
+    function appendMessage(role, text) {
+        const div = document.createElement('div');
+        div.className = `chat-msg ${role}-msg`;
+        div.innerText = (role === 'user' ? 'You: ' : 'AI: ') + text;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function callGemini(prompt) {
+        if (!currentFullData.length) return "I don't have any data yet. Please upload a CSV first!";
+        const summary = {
+            total: currentFullData.length,
+            risks: currentFullData.reduce((acc, c) => { acc[c.Mental_Health_Risk] = (acc[c.Mental_Health_Risk] || 0) + 1; return acc; }, {}),
+            avgStress: (currentFullData.reduce((a, b) => a + (b.Stress_Levels || 0), 0) / currentFullData.length).toFixed(2),
+            avgSteps: (currentFullData.reduce((a, b) => a + (b.Step_Count || 0), 0) / currentFullData.length).toFixed(0)
+        };
+        const systemPrompt = `You are a Student Mental Health Assistant. Data: ${JSON.stringify(summary)}. Explain hidden patterns like the "Attendance Cliff" or "Social Media vs Club participation".`;
+        
+        try {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                })
+            });
+            const result = await response.json();
+            return result.candidates?.[0]?.content?.parts?.[0]?.text || "No response.";
+        } catch (e) { return "Connection error."; }
+    }
+
+    aiSend.onclick = async () => {
+        const text = aiInput.value.trim();
+        if (!text) return;
+        appendMessage('user', text);
+        aiInput.value = '';
+        const response = await callGemini(text);
+        appendMessage('bot', response);
+    };
+
+    const fileInput = document.getElementById('fileInput');
+    fileInput.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const data = parseCSV(ev.target.result);
+            if (data.length > 0) {
+                updateDashboard(data, true);
+                document.getElementById('uploadStatus').innerHTML = `✅ Loaded: <strong>${file.name}</strong>`;
+            }
+        };
+        reader.readAsText(file);
+    };
+
+    function setTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        const btnText = document.getElementById('themeText');
+        const btnIcon = document.getElementById('themeIcon');
+        if (theme === 'dark') {
+            btnText.innerText = 'Light Mode'; btnIcon.innerText = '☀️';
+            Chart.defaults.color = '#e0e0e0'; Chart.defaults.borderColor = '#444444';
+        } else {
+            btnText.innerText = 'Dark Mode'; btnIcon.innerText = '🌙';
+            Chart.defaults.color = '#2c3e50'; Chart.defaults.borderColor = '#dee2e6';
+        }
+        Object.values(charts).forEach(c => c.update());
+    }
+
+    function initCharts() {
+        const ctxRisk = document.getElementById('riskChart').getContext('2d');
+        charts.risk = new Chart(ctxRisk, {
+            type: 'doughnut',
+            data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderWidth: 0 }] },
+            options: { 
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                onClick: (evt, elements) => {
+                    if (elements.length > 0) {
+                        const index = elements[0].index;
+                        const label = charts.risk.data.labels[index];
+                        applyFilter(label === currentFilterCategory ? 'All' : label);
+                    }
+                }
+            }
+        });
+
+        const ctxScatter = document.getElementById('scatterChart').getContext('2d');
+        charts.scatter = new Chart(ctxScatter, {
+            type: 'scatter',
+            data: { datasets: [{ label: 'Students', data: [], backgroundColor: '#3498db' }] },
+            options: { 
+                maintainAspectRatio: false,
+                scales: { 
+                    x: { title: { display: true, text: 'Sleep Quality' } }, 
+                    y: { title: { display: true, text: 'Stress Level' } } 
+                }
+            }
+        });
+
+        const ctxBar = document.getElementById('barChart').getContext('2d');
+        charts.bar = new Chart(ctxBar, {
+            type: 'bar',
+            data: { labels: [], datasets: [{ label: 'Avg Steps', data: [], backgroundColor: [], borderRadius: 6 }] },
+            options: { 
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }, 
+                scales: { y: { beginAtZero: true, title: { display: true, text: 'Steps' } } }
+            }
+        });
+
+        // --- Deep Dive Charts ---
+
+        const ctxDigital = document.getElementById('digitalPhysicalChart').getContext('2d');
+        charts.digitalPhysical = new Chart(ctxDigital, {
+            type: 'bubble',
+            data: { datasets: [{ label: 'Students', data: [], backgroundColor: 'rgba(52, 152, 219, 0.5)' }] },
+            options: {
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: true, text: 'Social Media Activity' } },
+                    y: { title: { display: true, text: 'Club Participation' } }
+                }
+            }
+        });
+
+        const ctxCliff = document.getElementById('attendanceCliffChart').getContext('2d');
+        charts.attendanceCliff = new Chart(ctxCliff, {
+            type: 'line',
+            data: { 
+                labels: ['0%', '20%', '40%', '60%', '70%', '80%', '90%', '100%'],
+                datasets: [{ 
+                    label: 'Avg Stress Level', 
+                    data: [], 
+                    borderColor: '#e74c3c', 
+                    tension: 0.4, 
+                    fill: true, 
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)' 
+                }] 
+            },
+            options: {
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, title: { display: true, text: 'Stress' } },
+                    x: { title: { display: true, text: 'Attendance Rate' } }
+                }
+            }
+        });
+
+        const ctxBuffer = document.getElementById('resilienceHeatmap').getContext('2d');
+        charts.buffer = new Chart(ctxBuffer, {
+            type: 'scatter',
+            data: { datasets: [{ label: 'Students (Color=Stress)', data: [], pointRadius: 5 }] },
+            options: {
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: true, text: 'Sleep Quality' } },
+                    y: { title: { display: true, text: 'Step Count' } }
+                }
+            }
+        });
+    }
+
+    $(document).ready(() => {
+        initCharts();
+        setTheme(localStorage.getItem('theme') || 'light');
+        $('#themeToggle').on('click', () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+        $('#riskFilter').on('change', function() { applyFilter($(this).val()); });
+        $('#exportCsv').on('click', exportToCsv);
+    });
+</script>
+</body>
+</html>
